@@ -211,7 +211,7 @@ def get_component_size(image, palette, is_transparent):
     return math.ceil(math.log2(len(colors) + 0.00001))
 
 
-def build_sprites(image, palette, is_transparent):
+def build_sprites(image, palette, is_transparent, max_layers=None):
     w, h = image.size
     data = get_image_data(image)
     lookup = build_palette_lookup(palette)
@@ -244,6 +244,10 @@ def build_sprites(image, palette, is_transparent):
                 if not line:
                     continue
                 removed, _, line = decombine_colors(list(line))
+                if max_layers is not None and len(line) > max_layers:
+                    raise ValueError(
+                        "line y=%d x=%d uses %d colors (%s), exceeds max layers (%d)" %
+                        (y + j, x, len(line), sorted(line), max_layers))
 
                 for cell, i in ((0, 0), (1, 8)):
                     sprite = sprites[(x // DEF_W) + (y // DEF_H) * (w // DEF_W)]
@@ -389,6 +393,27 @@ def collect_line_signatures(image, palette, is_transparent):
                 seen.add(key)
                 sigs.append(list(key))
     return sigs
+
+
+def find_problem_line(image, palette, is_transparent, max_layers):
+    """Return a human-readable description of a line that is impossible for max_layers, or None."""
+    w, h = image.size
+    data = get_image_data(image)
+    lookup = build_palette_lookup(palette)
+    max_colors = (2 ** max_layers) - 1
+    for y in range(h):
+        for x0 in range(0, w, DEF_W):
+            ids = set()
+            for x in range(x0, x0 + DEF_W):
+                px = data[x + y * w]
+                if is_transparent(px):
+                    continue
+                idx = lookup.get(tuple(px[:3]), 0)
+                if idx != 0:
+                    ids.add(idx)
+            if len(ids) > max_colors:
+                return "line y=%d x=%d uses %d colors, exceeds max layers (%d)" % (y, x0, len(ids), max_layers)
+    return None
 
 
 def find_best_palette(image, palette, is_transparent, max_layers=2, fixed_colors=None, num_colors=None):
@@ -597,6 +622,9 @@ def main():
     if args.optimize:
         solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
         if solved is None:
+            problem = find_problem_line(image, palette, is_transparent, args.max_layers)
+            if problem:
+                parser.error("could not find a valid color assignment for max_layers=%d (%s)" % (args.max_layers, problem))
             parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
         scope = (tuple(solved[1:]),)
     else:
@@ -637,7 +665,10 @@ def main():
 
     for tmp in scope:
         pal = (palette[0],) + tmp
-        sprites, components, total_bytes = build_sprites(image, pal, is_transparent)
+        try:
+            sprites, components, total_bytes = build_sprites(image, pal, is_transparent, args.max_layers)
+        except ValueError as e:
+            parser.error(str(e))
         if components < min_components:
             min_components = components
             debug(f'\nmin_components is now {min_components}')
