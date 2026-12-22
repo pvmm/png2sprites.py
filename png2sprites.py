@@ -722,8 +722,8 @@ def main():
             used_palette_indices.add(c & 63)
 
     if args.basic:
-        line_num = 100; print('%d SCREEN 5,2' % line_num)
-        line_num += 10; print('%d VDP(9)=VDP(9) OR &H20: COLOR 15,0,0' % line_num) # set same background color of the original image
+        line_num = 100; print('%d VDP(9)=VDP(9) OR &H20: COLOR 15,0,0' % line_num) # set same background color of the original image
+        line_num += 10; print('%d SCREEN 5,2' % line_num)
         line_num += 10; print('%d REM PALETTE' % line_num)
         for index, color in enumerate(best_pal):
             if index not in used_palette_indices:
