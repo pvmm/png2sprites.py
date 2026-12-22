@@ -53,7 +53,7 @@ options:
   -t RRGGBB, --transparent RRGGBB
                         transparent color in RRGGBB hex (required if image has no alpha=0 pixels)
   -o, --optimize        try to optimise palette (constraint solver)
-  -m MAX, --max MAX     max number of sprite layers (default: 2)
+  -m MAX, --max MAX     max number of sprite layers (default: 4)
 ```
 
 The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.

@@ -450,8 +450,8 @@ def main():
                         help="transparent color in RRGGBB hex (required if image has no alpha=0 pixels)")
     parser.add_argument("-o", "--optimize", dest="optimize", action="store_true",
                         help="try to optimise palette (constraint solver)")
-    parser.add_argument("-m", "--max", dest="max_layers", type=int, default=2,
-                        help="max number of sprite layers (default: 2)")
+    parser.add_argument("-m", "--max", dest="max_layers", type=int, default=4,
+                        help="max number of sprite layers (default: 4)")
 
     parser.add_argument("image", help="image to convert")
 
