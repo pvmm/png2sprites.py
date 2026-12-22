@@ -34,7 +34,7 @@ In addition to the source PNG image, png2sprites.py expects a palette file, whic
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-p PAL_FILE] [-m MIN] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-p PAL_FILE] [-m] image
 
 PNG to MSX2 sprites
 
@@ -50,10 +50,10 @@ options:
   -c, --colors          include palette colors in C or ASM output
   -p PAL_FILE, --palette PAL_FILE
                         set of colors to use from file
-  -m, --minimise        try to minimise palette by brute force
+  -m, --minimise        try to optimise palette (constraint solver)
 ```
 
-The `--minimise` option will attempt to minimise the number of sprites by or-color replacement after palette permutation and may take several seconds if not minutes. It is an experimental feature and may increase your carbon footprint and return stupid results.
+The `--minimise` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search).
 
 You can refresh sample results with:
 
@@ -70,4 +70,4 @@ TODO
 * ~~palette optimizations to reduce sprite count;~~
 * make palette file optional;
 * add an option to optimise away palette file;
-* make palette minimisation faster;
+* ~~make palette minimisation faster;~~
