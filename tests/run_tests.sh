@@ -74,6 +74,9 @@ run_fail "max layers too small errors" $BIN -i wit -b -t FF00FF -o -m 1 "$ROOT/s
 # snake works
 run_ok "snake basic output" $BIN -i snake -b -t FF00FF -o "$ROOT/samples/snake.png"
 
+# santa.png (alpha + optimize, regression)
+run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -o -b
+
 # alpha transparency test (generated)
 python3 - <<'PY'
 from PIL import Image

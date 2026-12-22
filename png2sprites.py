@@ -37,10 +37,48 @@ __version__ = "1.0"
 def build_palette_lookup(palette):
     lookup = {}
     for i, c in enumerate(palette):
+        if c is None:
+            continue
         k = tuple(c[:3])
         if k not in lookup:
             lookup[k] = i
     return lookup
+
+
+def fill_unused_palette_slots(new_pal, used_rgbs):
+    # Fill unused slots with colors that don't collide with real image colors.
+    dummy = (0, 0, 0)
+    for i in range(16):
+        if new_pal[i] is None:
+            # pick a dummy not in used_rgbs and not already used as dummy
+            cand = dummy
+            if cand in used_rgbs or any(new_pal[j] == cand for j in range(16) if new_pal[j] is not None):
+                # find any unused rgb
+                found = False
+                for r in (0, 1, 2, 3, 4, 5, 255, 254, 128, 64, 32):
+                    for g in (0, 1, 2, 3, 4, 5, 255, 254, 128, 64, 32):
+                        for b in (0, 1, 2, 3, 4, 5, 255, 254, 128, 64, 32):
+                            cand = (r, g, b)
+                            if cand not in used_rgbs and not any(new_pal[j] == cand for j in range(16) if new_pal[j] is not None):
+                                found = True
+                                break
+                        if found:
+                            break
+                    if found:
+                        break
+            new_pal[i] = cand
+    return new_pal
+
+
+def normalize_palette_for_output(palette, real_rgbs):
+    # Replace dummy-filled unused slots with (0,0,0) for output.
+    real = set(tuple(c[:3]) for c in real_rgbs)
+    out = list(palette)
+    for i in range(len(out)):
+        if tuple(out[i][:3]) not in real:
+            out[i] = (0, 0, 0)
+    # keep index 0 as transparent color (already in real)
+    return tuple(out)
 
 
 def get_image_data(image):
@@ -470,9 +508,8 @@ def find_best_palette(image, palette, is_transparent, max_layers=2, fixed_colors
                     used[v] = True
                     break
         new_pal[val] = palette[orig_idx]
-    for i in range(16):
-        if new_pal[i] is None:
-            new_pal[i] = (0, 0, 0)
+    used_rgbs = set(tuple(palette[orig_idx][:3]) for orig_idx in range(0, 1 + num_colors))
+    new_pal = fill_unused_palette_slots(new_pal, used_rgbs)
     return tuple(new_pal)
 
 def main():
@@ -656,9 +693,8 @@ def main():
                 new_pal[next_idx] = palette[orig_idx]
                 used[next_idx] = True
                 next_idx += 1
-            for i in range(16):
-                if new_pal[i] is None:
-                    new_pal[i] = (0, 0, 0)
+            used_rgbs = set(tuple(palette[orig_idx][:3]) for orig_idx in range(0, 1 + len(color_set)))
+            new_pal = fill_unused_palette_slots(new_pal, used_rgbs)
             scope = (tuple(new_pal[1:16]),)
         else:
             scope = (tuple(palette[1:]),)
@@ -690,6 +726,7 @@ def main():
 
     debug(f'total_bytes = {total_bytes}')
     debug(f'pal = {best_pal}')
+    best_pal = normalize_palette_for_output(best_pal, [trans_color] + list(color_set))
 
     if args.basic:
         line_num = 100; print('%d SCREEN 5,2' % line_num)
