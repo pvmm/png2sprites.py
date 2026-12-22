@@ -757,7 +757,15 @@ def main():
         print("%s_TOTAL = %d\n" % (args.id.upper(), total_bytes))
         print("%s:\n" % args.id)
 
-        color_out = ""; pattern_out = ""
+        if not args.no_palette:
+            print("%s_palette:" % args.id)
+            for index in range(16):
+                if index not in used_palette_indices:
+                    continue
+                r, g, b = best_pal[index]
+                print("\tdb #%02X, #%02X, #%02X ; %d" % (r, g, b, index))
+            print()
+
         for i in range(len(out)):
             print("%s_color%d:" % (args.id, i))
             print(to_hex_list_str_asm(out[i]['colors']))
@@ -774,6 +782,15 @@ def main():
             pattern_out += '{\n' + to_hex_list_str(out[count]['patterns']) + '}'
 
         print("#ifdef LOCAL\n")
+        if not args.no_palette:
+            print("const unsigned char %s_palette[16][3] = {" % args.id)
+            for index in range(16):
+                if index in used_palette_indices:
+                    r, g, b = best_pal[index]
+                else:
+                    r, g, b = (0, 0, 0)
+                print("    {%d, %d, %d}%s" % (r, g, b, "," if index < 15 else ""))
+            print("};\n")
         print("const unsigned char %s_colors[%d][%d] = {\n%s\n};\n" % (
             args.id, len(out), len(out[0]['colors']), color_out))
 
@@ -781,6 +798,8 @@ def main():
             args.id, len(out), len(out[0]['patterns']), pattern_out))
 
         print("#else\n")
+        if not args.no_palette:
+            print("extern const unsigned char %s_palette[16][3];" % args.id)
         print("extern const unsigned char %s_colors[%d][%d];" %
               (args.id, len(out), len(out[0]['colors'])))
 

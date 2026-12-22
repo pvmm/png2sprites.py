@@ -59,7 +59,7 @@ options:
 
 The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.
 
-Use `-n/--no-palette` to omit palette data from BASIC output.
+Use `-n/--no-palette` to omit palette data from BASIC, C, and ASM output.
 
 Examples:
 
