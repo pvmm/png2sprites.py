@@ -261,6 +261,158 @@ def build_sprites(image, palette):
     return sprites, max_components, total_bytes
 
 
+
+def indices_feasible(indices, max_layers=2):
+    vals = sorted(set(indices))
+    if len(vals) <= max_layers:
+        return True
+    primes = 0
+    for v in vals:
+        is_or = False
+        for i in range(len(vals)):
+            for j in range(i + 1, len(vals)):
+                a, b = vals[i], vals[j]
+                if a != v and b != v and (a | b) == v:
+                    is_or = True
+                    break
+            if is_or:
+                break
+        if not is_or:
+            primes += 1
+            if primes > max_layers:
+                return False
+    return primes <= max_layers
+
+
+def line_consistent(sig, assigned, max_layers=2):
+    vals = []
+    unassigned = 0
+    for cid in sig:
+        v = assigned[cid]
+        if v == 0:
+            unassigned += 1
+        else:
+            vals.append(v)
+    if unassigned == 0:
+        return indices_feasible(vals, max_layers)
+
+    if max_layers == 2:
+        total = len(sig)
+        if total <= 2:
+            return True
+        if total > 3:
+            return False
+        if unassigned == 3:
+            return True
+        if unassigned == 2:
+            return True
+        if len(vals) != 2:
+            return True
+        a, b = vals
+        if a == b:
+            return False
+        c = a | b
+        if c != a and c != b:
+            return True
+        if (b & a) == b and a != b:
+            return True
+        if (a & b) == a and a != b:
+            return True
+        return False
+    return True
+
+
+def solve_assignment(sigs, order, assigned, used, pos, max_layers=2):
+    if pos == len(order):
+        return True
+    cid = order[pos]
+    if assigned[cid] != 0:
+        return solve_assignment(sigs, order, assigned, used, pos + 1, max_layers)
+
+    for val in [1, 2, 4, 8, 3, 5, 6, 9, 10, 12, 7, 11, 13, 14, 15]:
+        if used[val]:
+            continue
+        assigned[cid] = val
+        ok = True
+        for sig in sigs:
+            if cid not in sig:
+                continue
+            if not line_consistent(sig, assigned, max_layers):
+                ok = False
+                break
+        if ok:
+            used[val] = True
+            if solve_assignment(sigs, order, assigned, used, pos + 1, max_layers):
+                return True
+            used[val] = False
+        assigned[cid] = 0
+    assigned[cid] = 0
+    return False
+
+
+def collect_line_signatures(image, palette):
+    w, h = image.size
+    data = image.getdata()
+    lookup = {c: i for i, c in enumerate(palette)}
+    sigs = []
+    seen = set()
+    for y in range(h):
+        for x0 in range(0, w, DEF_W):
+            ids = set()
+            for x in range(x0, x0 + DEF_W):
+                c = data[x + y * w]
+                idx = lookup.get(c, 0)
+                if idx != 0:
+                    ids.add(idx)
+            if not ids:
+                continue
+            key = tuple(sorted(ids))
+            if key not in seen:
+                seen.add(key)
+                sigs.append(list(key))
+    return sigs
+
+
+def find_best_palette(image, palette, max_layers=2):
+    # Find a permutation of palette[1:] that satisfies OR-color constraints.
+    sigs = collect_line_signatures(image, palette)
+
+    for sig in sigs:
+        if max_layers == 2 and len(sig) > 3:
+            return None
+
+    n = len(palette) - 1
+    assigned = [0] * (len(palette))
+    used = [False] * 16
+    used[0] = True
+
+    weight = [0] * len(palette)
+    for sig in sigs:
+        w = len(sig) * len(sig)
+        for cid in sig:
+            weight[cid] += w
+    order = list(range(1, len(palette)))
+    order.sort(key=lambda cid: weight[cid], reverse=True)
+
+    if not solve_assignment(sigs, order, assigned, used, 0, max_layers):
+        return None
+
+    new_pal = [None] * 16
+    new_pal[0] = palette[0]
+    for orig_idx in range(1, len(palette)):
+        val = assigned[orig_idx]
+        if val == 0:
+            for v in range(1, 16):
+                if not used[v]:
+                    val = v
+                    used[v] = True
+                    break
+        new_pal[val] = palette[orig_idx]
+    for i in range(16):
+        if new_pal[i] is None:
+            new_pal[i] = (0, 0, 0)
+    return tuple(new_pal[:len(palette)])
+
 def main():
     parser = ArgumentParser(description="PNG to MSX2 sprites",
                             epilog="""Copyright (C) 2022 Pedro de Medeiros <pedro.medeiros@.gmail.com>"""
@@ -279,7 +431,7 @@ def main():
     parser.add_argument("-p", "--palette", dest="pal_file", type=str,
                         help="set of colors to use from file")
     parser.add_argument("-m", "--minimise", dest="min", action="store_true",
-                        help="try to minimise palette by brute force")
+                        help="try to optimise palette (constraint solver)")
 
     parser.add_argument("image", help="image to convert")
 
@@ -320,7 +472,12 @@ def main():
     num = 0
 
     if args.min:
-        scope = permutations(palette[1:])
+        solved = find_best_palette(image, palette)
+        if solved is None:
+            debug('solver failed, falling back to brute force')
+            scope = permutations(palette[1:])
+        else:
+            scope = (tuple(solved[1:]),)
     else:
         scope = (tuple(palette[1:]),)
 
