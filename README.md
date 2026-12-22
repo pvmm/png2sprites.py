@@ -11,13 +11,10 @@ Files
 
 * `README.md`: this file
 * `png2sprites.py`: conversion script that reads PNG files in RGB and converts them into MSX2 compatible VRAM sprite data.
-* `samples/wit.pal`: 16-colour palette triples (8-bit RGB values) that specify an MSX2 palette. The zeroth colour is used to eliminate PNG background colour.
 * `samples/wit.png`: sample image of Wit from Treasure of Uşas.
 * `samples/WIT.BAS`: simple BASIC code that displays Wit sprite in SCREEN 5.
-* `samples/snake.pal`: 15 color triples (RGB) that specifies a MSX2 palette.
 * `samples/snake.png`: sample image of Snake from Metal Gear 1.
 * `samples/SNAKE.BAS`: simple BASIC code that displays Snake sprite in SCREEN 5.
-* `samples/palette.pal`: 16-colour palette triples (8-bit RGB values) used in palette.png.
 * `samples/palette.png`: sample image using all colours.
 * `samples/PALETTE.BAS`: simple BASIC code the displays the sprite generated from palette.png.
 
