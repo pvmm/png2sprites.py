@@ -23,6 +23,7 @@
 #
 
 import sys
+import io
 import contextlib
 import math
 
@@ -442,6 +443,9 @@ def main():
     parser.add_argument("image", help="image to convert")
 
     args = parser.parse_args()
+
+    if args.basic:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, newline='\r\n')
 
     try:
         image = Image.open(args.image)
