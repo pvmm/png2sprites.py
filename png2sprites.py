@@ -439,8 +439,10 @@ def main():
                         help="include palette colors in C or ASM output") # TODO
     parser.add_argument("-t", "--transparent", dest="transparent", type=str,
                         help="transparent color in RRGGBB hex (required if image has no alpha=0 pixels)")
-    parser.add_argument("-m", "--minimise", dest="min", action="store_true",
+    parser.add_argument("-o", "--optimize", dest="optimize", action="store_true",
                         help="try to optimise palette (constraint solver)")
+    parser.add_argument("-m", "--max", dest="max_layers", type=int, default=2,
+                        help="max number of sprite layers (default: 2)")
 
     parser.add_argument("image", help="image to convert")
 
@@ -538,13 +540,11 @@ def main():
     best_pal = None
     num = 0
 
-    if args.min:
-        solved = find_best_palette(image, palette, is_transparent)
+    if args.optimize:
+        solved = find_best_palette(image, palette, is_transparent, args.max_layers)
         if solved is None:
-            debug('solver failed, falling back to brute force')
-            scope = permutations(palette[1:])
-        else:
-            scope = (tuple(solved[1:]),)
+            parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
+        scope = (tuple(solved[1:]),)
     else:
         scope = (tuple(palette[1:]),)
 
@@ -557,6 +557,9 @@ def main():
             best_sprites, best_pal = sprites, pal
         if components == min_size:
             break
+
+    if min_components > args.max_layers:
+        parser.error("sprite requires %d layers but max is %d (try -o)" % (min_components, args.max_layers))
 
     debug(f'components = {min_components}')
     out = []

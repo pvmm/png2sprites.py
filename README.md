@@ -29,14 +29,14 @@ How to use it
 
 Transparent color rules:
 - If the image has fully transparent pixels (`alpha == 0`), they are treated as transparent (MSX index 0).
-- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0). It may compound with alpha=0 pixels.
+- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0).
 - Pixels with semi-transparent alpha (`0 < alpha < 255`) cause an error.
 - If no alpha=0 pixels are found and `-t` is not specified, the tool raises an error.
 
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-m] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] image
 
 PNG to MSX2 sprites
 
@@ -52,14 +52,15 @@ options:
   -c, --colors          include palette colors in C or ASM output
   -t RRGGBB, --transparent RRGGBB
                         transparent color in RRGGBB hex (required if image has no alpha=0 pixels)
-  -m, --minimise        try to optimise palette (constraint solver)
+  -o, --optimize        try to optimise palette (constraint solver)
+  -m MAX, --max MAX     max number of sprite layers (default: 2)
 ```
 
-The `--minimise` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search).
+The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.
 
 Examples:
 
 ```
-./png2sprites.py -i wit -b -t FF00FF -m samples/wit.png > samples/WIT.BAS
-./png2sprites.py -i snake -b -t FF00FF -m samples/snake.png > samples/SNAKE.BAS
+./png2sprites.py -i wit -b -t FF00FF -o samples/wit.png > samples/WIT.BAS
+./png2sprites.py -i snake -b -t FF00FF -o samples/snake.png > samples/SNAKE.BAS
 ```
