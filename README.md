@@ -17,6 +17,7 @@ Files
 * `samples/SNAKE.BAS`: simple BASIC code that displays Snake sprite in SCREEN 5.
 * `samples/palette.png`: sample image using all colours.
 * `samples/PALETTE.BAS`: simple BASIC code the displays the sprite generated from palette.png.
+* `samples/santa.png`: sample image with transparent pixels.
 
 
 How to use it
