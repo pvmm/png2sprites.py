@@ -34,6 +34,15 @@ from PIL import Image
 __version__ = "1.0"
 
 
+def build_palette_lookup(palette):
+    lookup = {}
+    for i, c in enumerate(palette):
+        k = tuple(c[:3])
+        if k not in lookup:
+            lookup[k] = i
+    return lookup
+
+
 def get_image_data(image):
     if hasattr(image, "get_flattened_data"):
         return list(image.get_flattened_data())
@@ -205,7 +214,7 @@ def get_component_size(image, palette, is_transparent):
 def build_sprites(image, palette, is_transparent):
     w, h = image.size
     data = get_image_data(image)
-    lookup = {tuple(c[:3]): i for i, c in enumerate(palette)}
+    lookup = build_palette_lookup(palette)
     sprites = []
 
     for i in range(w // DEF_W * h // DEF_H):
@@ -360,7 +369,7 @@ def solve_assignment(sigs, order, assigned, used, pos, max_layers=2):
 def collect_line_signatures(image, palette, is_transparent):
     w, h = image.size
     data = get_image_data(image)
-    lookup = {tuple(c[:3]): i for i, c in enumerate(palette)}
+    lookup = build_palette_lookup(palette)
     sigs = []
     seen = set()
     for y in range(h):
@@ -524,7 +533,7 @@ def main():
     while len(palette) < 16:
         palette.append((0, 0, 0))
     palette = tuple(palette)
-    lookup = {tuple(y[:3]) if len(y) > 3 else y: x for x, y in enumerate(palette)}
+    lookup = build_palette_lookup(palette)
 
     w, h = image.size
 
