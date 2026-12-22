@@ -391,33 +391,52 @@ def collect_line_signatures(image, palette, is_transparent):
     return sigs
 
 
-def find_best_palette(image, palette, is_transparent, max_layers=2):
+def find_best_palette(image, palette, is_transparent, max_layers=2, fixed_colors=None, num_colors=None):
     # Find a permutation of palette[1:] that satisfies OR-color constraints.
+    if fixed_colors is None:
+        fixed_colors = {}
+    if num_colors is None:
+        num_colors = len(palette) - 1
     sigs = collect_line_signatures(image, palette, is_transparent)
 
     for sig in sigs:
         if max_layers == 2 and len(sig) > 3:
             return None
 
-    n = len(palette) - 1
     assigned = [0] * (len(palette))
     used = [False] * 16
     used[0] = True
+
+    # Apply fixed colors (only real image colors, not padding)
+    for orig_idx in range(1, 1 + num_colors):
+        rgb = tuple(palette[orig_idx][:3])
+        if rgb in fixed_colors:
+            val = fixed_colors[rgb]
+            if val < 1 or val > 15 or used[val]:
+                return None
+            assigned[orig_idx] = val
+            used[val] = True
 
     weight = [0] * len(palette)
     for sig in sigs:
         w = len(sig) * len(sig)
         for cid in sig:
             weight[cid] += w
-    order = list(range(1, len(palette)))
-    order.sort(key=lambda cid: weight[cid], reverse=True)
+    order = list(range(1, 1 + num_colors))
+    order.sort(key=lambda cid: (assigned[cid] == 0, weight[cid]), reverse=True)
+
+    # Validate fixed assignments against line constraints
+    for sig in sigs:
+        if all(assigned[cid] != 0 for cid in sig):
+            if not line_consistent(sig, assigned, max_layers):
+                return None
 
     if not solve_assignment(sigs, order, assigned, used, 0, max_layers):
         return None
 
     new_pal = [None] * 16
     new_pal[0] = palette[0]
-    for orig_idx in range(1, len(palette)):
+    for orig_idx in range(1, 1 + num_colors):
         val = assigned[orig_idx]
         if val == 0:
             for v in range(1, 16):
@@ -429,7 +448,7 @@ def find_best_palette(image, palette, is_transparent, max_layers=2):
     for i in range(16):
         if new_pal[i] is None:
             new_pal[i] = (0, 0, 0)
-    return tuple(new_pal[:len(palette)])
+    return tuple(new_pal)
 
 def main():
     parser = ArgumentParser(description="PNG to MSX2 sprites",
@@ -452,6 +471,8 @@ def main():
                         help="try to optimise palette (constraint solver)")
     parser.add_argument("-m", "--max", dest="max_layers", type=int, default=4,
                         help="max number of sprite layers (default: 4)")
+    parser.add_argument("-f", "--fix", dest="fix", action="append", default=[],
+                        help="fix a color to a specific palette index (INDEX:RRGGBB), can be repeated")
 
     parser.add_argument("image", help="image to convert")
 
@@ -477,6 +498,30 @@ def main():
             trans_rgb = tuple(int(t[i:i+2], 16) for i in (0, 2, 4))
         except ValueError:
             parser.error("transparent color must be RRGGBB hex")
+
+    fixed_colors = {}  # rgb -> index
+    for item in args.fix:
+        if ':' not in item:
+            parser.error("invalid -f format (expected INDEX:RRGGBB)")
+        idx_s, col_s = item.split(':', 1)
+        try:
+            fix_idx = int(idx_s)
+        except ValueError:
+            parser.error("invalid fixed index in -f %s" % item)
+        col_s = col_s.lstrip('#')
+        if len(col_s) != 6:
+            parser.error("invalid fixed color in -f %s (expected RRGGBB)" % item)
+        try:
+            fix_rgb = tuple(int(col_s[i:i+2], 16) for i in (0, 2, 4))
+        except ValueError:
+            parser.error("invalid fixed color in -f %s" % item)
+        if fix_idx < 1 or fix_idx > 15:
+            parser.error("fixed color index out of range: %d" % fix_idx)
+        if fix_idx in fixed_colors.values():
+            parser.error("fixed color index already used: %d" % fix_idx)
+        if fix_rgb in fixed_colors:
+            parser.error("fixed color specified more than once: %s" % col_s)
+        fixed_colors[fix_rgb] = fix_idx
 
     has_alpha = image.mode == "RGBA"
     alpha0_found = False
@@ -550,12 +595,45 @@ def main():
     num = 0
 
     if args.optimize:
-        solved = find_best_palette(image, palette, is_transparent, args.max_layers)
+        solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
         if solved is None:
             parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
         scope = (tuple(solved[1:]),)
     else:
-        scope = (tuple(palette[1:]),)
+        # Default assignment: respect fixed colors, assign rest sequentially.
+        if fixed_colors:
+            new_pal = [None] * 16
+            new_pal[0] = palette[0]
+            used = [False] * 16
+            used[0] = True
+            # place fixed (only real image colors)
+            for orig_idx in range(1, 1 + len(color_set)):
+                rgb = tuple(palette[orig_idx][:3])
+                if rgb in fixed_colors:
+                    val = fixed_colors[rgb]
+                    if val < 1 or val > 15 or used[val]:
+                        parser.error("Invalid or duplicate fixed color index.")
+                    new_pal[val] = palette[orig_idx]
+                    used[val] = True
+            # place rest
+            next_idx = 1
+            for orig_idx in range(1, 1 + len(color_set)):
+                rgb = tuple(palette[orig_idx][:3])
+                if rgb in fixed_colors:
+                    continue
+                while next_idx < 16 and used[next_idx]:
+                    next_idx += 1
+                if next_idx > 15:
+                    break
+                new_pal[next_idx] = palette[orig_idx]
+                used[next_idx] = True
+                next_idx += 1
+            for i in range(16):
+                if new_pal[i] is None:
+                    new_pal[i] = (0, 0, 0)
+            scope = (tuple(new_pal[1:16]),)
+        else:
+            scope = (tuple(palette[1:]),)
 
     for tmp in scope:
         pal = (palette[0],) + tmp

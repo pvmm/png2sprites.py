@@ -36,7 +36,7 @@ Transparent color rules:
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] [-f INDEX:RRGGBB] image
 
 PNG to MSX2 sprites
 
@@ -54,6 +54,8 @@ options:
                         transparent color in RRGGBB hex (required if image has no alpha=0 pixels)
   -o, --optimize        try to optimise palette (constraint solver)
   -m MAX, --max MAX     max number of sprite layers (default: 4)
+  -f INDEX:RRGGBB, --fix INDEX:RRGGBB
+                        fix a color to a specific palette index (can be repeated)
 ```
 
 The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.
