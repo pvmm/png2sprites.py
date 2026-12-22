@@ -27,14 +27,14 @@ How to use it
 
 Transparent color rules:
 - If the image has fully transparent pixels (`alpha == 0`), they are treated as transparent (MSX index 0).
-- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0).
+- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0). It may be used together with alpha=0 pixels; both are treated as transparent.
 - Pixels with semi-transparent alpha (`0 < alpha < 255`) cause an error.
 - If no alpha=0 pixels are found and `-t` is not specified, the tool raises an error.
 
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] [-f INDEX:RRGGBB] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] [-f INDEX:RRGGBB] [-n] image
 
 PNG to MSX2 sprites
 
@@ -54,9 +54,12 @@ options:
   -m MAX, --max MAX     max number of sprite layers (default: 4)
   -f INDEX:RRGGBB, --fix INDEX:RRGGBB
                         fix a color to a specific palette index (can be repeated)
+  -n, --no-palette      do not output palette data
 ```
 
 The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.
+
+Use `-n/--no-palette` to omit palette data from BASIC output.
 
 Examples:
 
