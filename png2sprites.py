@@ -258,6 +258,10 @@ def build_sprites(image, palette, is_transparent, max_layers=None):
             cols = [px for px in tile if not is_transparent(px)]
             if not cols:
                 continue
+            # Ignore single-color blocks in sprite sheets
+            unique_cols = {tuple(px[:3]) for px in cols}
+            if (w > DEF_W or h > DEF_H) and len(unique_cols) <= 1:
+                continue
 
             for j in range(16):
                 line = set() # all colors on current line
