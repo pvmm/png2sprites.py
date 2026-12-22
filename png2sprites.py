@@ -31,7 +31,7 @@ from argparse import ArgumentParser
 from itertools import permutations
 from PIL import Image
 
-__version__ = "1.0"
+__version__ = "1.0.0"
 
 
 def build_palette_lookup(palette):
