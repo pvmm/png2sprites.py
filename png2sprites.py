@@ -187,33 +187,25 @@ def build_lookup_table(palette):
     return lookup
 
 
-def get_component_size(image, palette):
+def get_component_size(image, palette, is_transparent):
     data = get_image_data(image)
-    colors = {}
     w, h = image.size
-
-    for y in range(0, h, DEF_H):
-        for x in range(0, w, DEF_W):
-            tile = [data[x + i + ((y + j) * w)]
-                    for j in range(DEF_H) for i in range(DEF_W)]
-            cols = set([c for c in tile if c is not TRANS])
-            if len(cols := [c for c in cols if not c in palette]) > 0:
-                raise LookupError(cols)
-
-            if not cols: continue
-
-            for j in range(16):
-                for i in range(16):
-                    color = tile[i + j * 16]
-                    if color != (0, 0, 0): colors[color] = True
-
-    return math.ceil(math.log2(len(colors)+0.00001))
+    colors = set()
+    for y in range(h):
+        for x in range(w):
+            px = data[x + y * w]
+            if is_transparent(px):
+                continue
+            colors.add(tuple(px[:3]))
+    if not colors:
+        return 0
+    return math.ceil(math.log2(len(colors) + 0.00001))
 
 
-def build_sprites(image, palette):
+def build_sprites(image, palette, is_transparent):
     w, h = image.size
     data = get_image_data(image)
-    lookup = build_lookup_table(palette)
+    lookup = {tuple(c[:3]): i for i, c in enumerate(palette)}
     sprites = []
 
     for i in range(w // DEF_W * h // DEF_H):
@@ -226,16 +218,22 @@ def build_sprites(image, palette):
         for x in range(0, w, DEF_W):
             tile = [data[x + i + ((y + j) * w)]
                     for j in range(DEF_H) for i in range(DEF_W)]
-            cols = set([c for c in tile if c is not TRANS])
-            if not cols: continue
+            cols = [px for px in tile if not is_transparent(px)]
+            if not cols:
+                continue
 
             for j in range(16):
                 line = set() # all colors on current line
                 for i in range(16):
-                    idx = lookup[tile[i + j * 16]]
-                    if idx: line.add(idx)
+                    px = tile[i + j * 16]
+                    if is_transparent(px):
+                        continue
+                    idx = lookup.get(tuple(px[:3]), 0)
+                    if idx:
+                        line.add(idx)
 
-                if not line: continue
+                if not line:
+                    continue
                 removed, _, line = decombine_colors(list(line))
 
                 for cell, i in ((0, 0), (1, 8)):
@@ -245,7 +243,11 @@ def build_sprites(image, palette):
                     p = 7
                     comb = {}
                     for k in range(8):
-                        idx = lookup[tile[i + j * 16 + k]]
+                        px = tile[i + j * 16 + k]
+                        if is_transparent(px):
+                            idx = 0
+                        else:
+                            idx = lookup.get(tuple(px[:3]), 0)
                         if idx in removed:
                             colors = removed[idx]
                             debug(f'colors={colors}')
@@ -262,12 +264,10 @@ def build_sprites(image, palette):
                             sprite.add_line(j, color, cell, byte[color], comb.get(color, False))
 
             max_components = max(sprite.components, max_components)
-            total_bytes += sprite.components * 32 
+            total_bytes += sprite.components * 32
             total_bytes += sprite.components * 16
 
     return sprites, max_components, total_bytes
-
-
 
 def indices_feasible(indices, max_layers=2):
     vals = sorted(set(indices))
@@ -357,18 +357,20 @@ def solve_assignment(sigs, order, assigned, used, pos, max_layers=2):
     return False
 
 
-def collect_line_signatures(image, palette):
+def collect_line_signatures(image, palette, is_transparent):
     w, h = image.size
     data = get_image_data(image)
-    lookup = {c: i for i, c in enumerate(palette)}
+    lookup = {tuple(c[:3]): i for i, c in enumerate(palette)}
     sigs = []
     seen = set()
     for y in range(h):
         for x0 in range(0, w, DEF_W):
             ids = set()
             for x in range(x0, x0 + DEF_W):
-                c = data[x + y * w]
-                idx = lookup.get(c, 0)
+                px = data[x + y * w]
+                if is_transparent(px):
+                    continue
+                idx = lookup.get(tuple(px[:3]), 0)
                 if idx != 0:
                     ids.add(idx)
             if not ids:
@@ -380,9 +382,9 @@ def collect_line_signatures(image, palette):
     return sigs
 
 
-def find_best_palette(image, palette, max_layers=2):
+def find_best_palette(image, palette, is_transparent, max_layers=2):
     # Find a permutation of palette[1:] that satisfies OR-color constraints.
-    sigs = collect_line_signatures(image, palette)
+    sigs = collect_line_signatures(image, palette, is_transparent)
 
     for sig in sigs:
         if max_layers == 2 and len(sig) > 3:
@@ -435,8 +437,8 @@ def main():
                         help="ASM output (default: C header)")
     parser.add_argument("-c", "--colors", dest="palette_colors", action="store_true",
                         help="include palette colors in C or ASM output") # TODO
-    parser.add_argument("-p", "--palette", dest="pal_file", type=str,
-                        help="set of colors to use from file")
+    parser.add_argument("-t", "--transparent", dest="transparent", type=str,
+                        help="transparent color in RRGGBB hex (required if image has no alpha=0 pixels)")
     parser.add_argument("-m", "--minimise", dest="min", action="store_true",
                         help="try to optimise palette (constraint solver)")
 
@@ -452,17 +454,75 @@ def main():
     except IOError:
         parser.error("failed to open the image")
 
-    if image.mode != "RGB":
-        parser.error("not a RGB image (%s detected)" % image.mode)
+    if image.mode not in ("RGB", "RGBA"):
+        parser.error("not an RGB/RGBA image (%s detected)" % image.mode)
 
-    with open(args.pal_file, 'r') as pal_file:
-        palette = list(eval(pal_file.read()))
-        lookup = {y:x for x, y in enumerate(palette)} # palette lookup
-        if len(palette) != 16:
-            parser.error("wrong palette size (16 colors expected, got %i)" % len(palette))
-        for (r, g, b) in palette:
-            if not(int == type(r) == type(g) == type(b)):
-                parser.error("wrong palette type")
+    trans_rgb = None
+    if args.transparent:
+        t = args.transparent.lstrip('#')
+        if len(t) != 6:
+            parser.error("transparent color must be RRGGBB hex")
+        try:
+            trans_rgb = tuple(int(t[i:i+2], 16) for i in (0, 2, 4))
+        except ValueError:
+            parser.error("transparent color must be RRGGBB hex")
+
+    has_alpha = image.mode == "RGBA"
+    alpha0_found = False
+    if has_alpha:
+        for px in get_image_data(image):
+            a = px[3]
+            if 0 < a < 255:
+                parser.error("image has semi-transparent pixels (alpha between 0 and 255)")
+            if a == 0:
+                alpha0_found = True
+
+    if not alpha0_found and trans_rgb is None:
+        parser.error("no fully transparent (alpha=0) pixels found and -t was not specified")
+
+    if alpha0_found and trans_rgb is not None and args.transparent:
+        # -t is allowed? spec says: "May compound with the alpha=0 colors in the image, so they are all replaced by transparent color"
+        # but also said "if image has fully transparent pixels do not use -t" in C++ version. User spec now says it may compound.
+        pass
+
+    def is_transparent(px):
+        if has_alpha and px[3] == 0:
+            return True
+        rgb = tuple(px[:3])
+        if trans_rgb is not None and rgb == trans_rgb:
+            return True
+        return False
+
+    # Collect colors from image
+    data = get_image_data(image)
+    color_set = []
+    seen = set()
+    for px in data:
+        if is_transparent(px):
+            continue
+        rgb = tuple(px[:3])
+        if rgb not in seen:
+            seen.add(rgb)
+            color_set.append(rgb)
+
+    if len(color_set) > 15:
+        parser.error("too many colors (%d), maximum 15 non-transparent colors supported" % len(color_set))
+
+    # Build palette: index 0 is transparent
+    trans_color = trans_rgb if trans_rgb is not None else (0, 0, 0)
+    if alpha0_found and trans_rgb is None:
+        trans_color = (0, 0, 0)
+        if trans_color in seen:
+            for cand in [(255, 0, 255), (1, 1, 1), (255, 255, 255), (128, 0, 128)]:
+                if cand not in seen:
+                    trans_color = cand
+                    break
+
+    palette = [trans_color] + list(color_set)
+    while len(palette) < 16:
+        palette.append((0, 0, 0))
+    palette = tuple(palette)
+    lookup = {tuple(y[:3]) if len(y) > 3 else y: x for x, y in enumerate(palette)}
 
     w, h = image.size
 
@@ -470,11 +530,8 @@ def main():
         parser.error("%s size is not multiple of sprite size (%s, %s)" %
                      (args.image, DEF_W, DEF_H))
 
-    try:
-        min_size = get_component_size(image, palette)
-        debug(f'min_size = {min_size}')
-    except LookupError as e:
-        parser.error("Colors used in the image must be present in the palette: %s" % e)
+    min_size = get_component_size(image, palette, is_transparent)
+    debug(f'min_size = {min_size}')
 
     min_components = 15
     best_sprites = None
@@ -482,7 +539,7 @@ def main():
     num = 0
 
     if args.min:
-        solved = find_best_palette(image, palette)
+        solved = find_best_palette(image, palette, is_transparent)
         if solved is None:
             debug('solver failed, falling back to brute force')
             scope = permutations(palette[1:])
@@ -493,7 +550,7 @@ def main():
 
     for tmp in scope:
         pal = (palette[0],) + tmp
-        sprites, components, total_bytes = build_sprites(image, pal)
+        sprites, components, total_bytes = build_sprites(image, pal, is_transparent)
         if components < min_components:
             min_components = components
             debug(f'\nmin_components is now {min_components}')

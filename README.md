@@ -25,16 +25,18 @@ Files
 How to use it
 -------------
 
-In addition to the source PNG image, png2sprites.py expects a palette file, which is basically a tuple of 16 RGB triplets and zeroth colour just removes the background from the original PNG file.
+`png2sprites.py` reads colors directly from the image (no palette file).
 
-```
-(255,0,255),(0,0,0),(145,109,0),(109,72,0),(36,36,36),(72,72,72),(109,109,109),(255,255,255),(109,109,109),(0,72,218),(255,0,0),(218,182,145),(182,109,0),(0,145,72),(0,72,36),(0,0,0)
-```
+Transparent color rules:
+- If the image has fully transparent pixels (`alpha == 0`), they are treated as transparent (MSX index 0).
+- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0). It may compound with alpha=0 pixels.
+- Pixels with semi-transparent alpha (`0 < alpha < 255`) cause an error.
+- If no alpha=0 pixels are found and `-t` is not specified, the tool raises an error.
 
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-p PAL_FILE] [-m] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-m] image
 
 PNG to MSX2 sprites
 
@@ -48,26 +50,16 @@ options:
   -b, --basic           BASIC output (default: C header)
   -a, --asm             ASM output (default: C header)
   -c, --colors          include palette colors in C or ASM output
-  -p PAL_FILE, --palette PAL_FILE
-                        set of colors to use from file
+  -t RRGGBB, --transparent RRGGBB
+                        transparent color in RRGGBB hex (required if image has no alpha=0 pixels)
   -m, --minimise        try to optimise palette (constraint solver)
 ```
 
 The `--minimise` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search).
 
-You can refresh sample results with:
+Examples:
 
 ```
-./png2sprites.py -i wit -b -p samples/wit.pal samples/wit.png > samples/WIT.BAS
-./png2sprites.py -i snake -b -p samples/snake.pal samples/snake.png > samples/SNAKE.BAS
+./png2sprites.py -i wit -b -t FF00FF -m samples/wit.png > samples/WIT.BAS
+./png2sprites.py -i snake -b -t FF00FF -m samples/snake.png > samples/SNAKE.BAS
 ```
-
-
-TODO
-----
-
-* palette export feature;
-* ~~palette optimizations to reduce sprite count;~~
-* make palette file optional;
-* add an option to optimise away palette file;
-* ~~make palette minimisation faster;~~
