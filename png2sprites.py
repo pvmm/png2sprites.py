@@ -487,6 +487,7 @@ def find_problem_line(image, palette, is_transparent, max_layers, fixed_colors=N
             if rgb in fixed_colors:
                 fixed_map[orig_idx] = fixed_colors[rgb]
 
+    hardest = None  # (ncolors, y, x0, ids)
     for y in range(h):
         for x0 in range(0, w, DEF_W):
             ids = set()
@@ -499,6 +500,8 @@ def find_problem_line(image, palette, is_transparent, max_layers, fixed_colors=N
                     ids.add(idx)
             if not ids:
                 continue
+            if hardest is None or len(ids) > hardest[0]:
+                hardest = (len(ids), y, x0, list(ids))
             if len(ids) > max_colors:
                 cols_desc = []
                 for ci in sorted(ids):
@@ -512,6 +515,15 @@ def find_problem_line(image, palette, is_transparent, max_layers, fixed_colors=N
                     rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
                     cols_desc.append(format_color_idx(ci, rgb))
                 return "sprite x=%d y=%d line %d uses %d colors ([%s]), no valid OR-color assignment for max layers (%d)" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, len(ids), ", ".join(cols_desc), max_layers)
+
+    # Fallback: no single line proven infeasible; report hardest line as context.
+    if hardest is not None:
+        ncolors, y, x0, ids = hardest
+        cols_desc = []
+        for ci in sorted(ids):
+            rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+            cols_desc.append(format_color_idx(ci, rgb))
+        return "no single-line conflict found; hardest line: sprite x=%d y=%d line %d uses %d colors ([%s]), max layers (%d)" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, ncolors, ", ".join(cols_desc), max_layers)
     return None
 
 
