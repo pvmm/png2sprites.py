@@ -62,6 +62,8 @@ The tool always attempts to find a palette index assignment that satisfies MSX2 
 Use `-n/--no-palette` to omit palette data from BASIC, C, and ASM output.
 Use `-s/--scan` to print a summary of unique per-line color combinations (with frequency, palette indexes, and hex colors) instead of generating sprite data.
 
+For best palette/layer results across a whole game, place sprites that share a palette in a single image and convert it together. This lets the optimizer choose an index assignment that works for all of them.
+
 Examples:
 
 ```
