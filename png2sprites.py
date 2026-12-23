@@ -810,6 +810,7 @@ def main():
                 idx_by_rgb.setdefault(tuple(rgb[:3]), i)
 
         combo_freq = {}
+        combo_coords = {}
         total_lines = 0
         w, h = image.size
         data = get_image_data(image)
@@ -834,6 +835,7 @@ def main():
                 items.sort(key=lambda t: t[0])
                 key = tuple(items)
                 combo_freq[key] = combo_freq.get(key, 0) + 1
+                combo_coords.setdefault(key, []).append((x0, y))
                 total_lines += 1
 
         combos = sorted(combo_freq.items(), key=lambda kv: (kv[1], [i[0] for i in kv[0]]))
@@ -849,6 +851,9 @@ def main():
             feasible = indices_feasible(indices, args.max_layers)
             status = " OK" if feasible else " NOK"
             print("frequency=%d, colors=%d, %s [%s]" % (count, len(key), status, ", ".join(parts)))
+            if not feasible and count < 4:
+                for x0, y in combo_coords.get(key, []):
+                    print("  at sprite x=%d y=%d line %d" % (x0, (y // DEF_H) * DEF_H, y % DEF_H))
         return
 
     min_components = 15

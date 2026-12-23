@@ -92,7 +92,21 @@ run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -b
 # scan mode
 run_ok "scan mode" $BIN -s -t FF00FF "$ROOT/samples/snake.png"
 assert_contains "scan has combinations" "unique combinations:"
-assert_contains "scan has count" "count="
+assert_contains "scan has count" "frequency="
+
+# scan reports coords for rare NOK combos
+python3 - <<'PY2'
+from PIL import Image
+img = Image.new('RGB',(16,16),(255,0,255))
+cols = [(255,0,0),(0,255,0),(0,0,255),(255,255,0)]
+for i,c in enumerate(cols):
+    for x in range(i*4,(i+1)*4):
+        img.putpixel((x,0),c)
+img.save('/tmp/png2sprites_scan_nok.png')
+PY2
+run_ok "scan shows nok coords" $BIN -s -t FF00FF -m 2 /tmp/png2sprites_scan_nok.png
+assert_contains "scan shows nok" "NOK"
+assert_contains "scan shows coord" "at sprite x=0 y=0 line 0"
 
 # max layers suggestion (one over)
 python3 - <<'PY2'
@@ -106,8 +120,8 @@ for i,c in enumerate(cols):
 img.save('/tmp/png2sprites_4colors.png')
 PY2
 run_fail "one-over max layers suggests alternative" $BIN -t FF00FF -m 2 -b /tmp/png2sprites_4colors.png
-assert_contains_err "suggestion present" "Remove "
-REMOVE_COUNT=$(grep -c "Remove " /tmp/png2sprites_py_test.err || true)
+assert_contains_err "suggestion present" "if you remove "
+REMOVE_COUNT=$(grep -c "if you remove " /tmp/png2sprites_py_test.err || true)
 if [ "$REMOVE_COUNT" -eq 4 ]; then
   echo "ok - suggestion lists all removals"
   PASS=$((PASS+1))
