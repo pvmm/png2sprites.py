@@ -106,7 +106,15 @@ for i,c in enumerate(cols):
 img.save('/tmp/png2sprites_4colors.png')
 PY2
 run_fail "one-over max layers suggests alternative" $BIN -t FF00FF -m 2 -b /tmp/png2sprites_4colors.png
-assert_contains_err "suggestion present" "Try removing"
+assert_contains_err "suggestion present" "Remove "
+REMOVE_COUNT=$(grep -c "Remove " /tmp/png2sprites_py_test.err || true)
+if [ "$REMOVE_COUNT" -eq 4 ]; then
+  echo "ok - suggestion lists all removals"
+  PASS=$((PASS+1))
+else
+  echo "FAIL - suggestion lists all removals (got $REMOVE_COUNT)" >&2
+  FAIL=$((FAIL+1))
+fi
 
 # alpha transparency test (generated)
 python3 - <<'PY'

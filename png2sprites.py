@@ -468,23 +468,18 @@ def suggest_alternative(ids, max_layers, image, is_transparent, palette):
     if len(ids) != max_colors + 1:
         return ""
     freq = _line_combo_freq(image, is_transparent, palette)
-    best = None  # (freq, removed_idx, combo)
+    lines = []
     for rem in sorted(ids):
         combo = tuple(sorted(i for i in ids if i != rem))
         f = freq.get(combo, 0)
-        cand = (f, rem, combo)
-        if best is None or cand[0] > best[0]:
-            best = cand
-    if best is None:
-        return ""
-    f, rem, combo = best
-    cols_desc = []
-    for ci in combo:
-        rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
-        cols_desc.append(format_color_idx(ci, rgb))
-    rem_rgb = palette[rem] if rem < len(palette) else (0, 0, 0)
-    rem_desc = format_color_idx(rem, rem_rgb)
-    return " Try removing %s -> [%s] (frequency %d)." % (rem_desc, ", ".join(cols_desc), f)
+        cols_desc = []
+        for ci in combo:
+            rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+            cols_desc.append(format_color_idx(ci, rgb))
+        rem_rgb = palette[rem] if rem < len(palette) else (0, 0, 0)
+        rem_desc = format_color_idx(rem, rem_rgb)
+        lines.append("* if you remove %s -> [%s]: frequency %d" % (rem_desc, ", ".join(cols_desc), f))
+    return "\n" + "\n".join(lines)
 
 
 def _can_assign_sig(sig, fixed_map, max_layers):
