@@ -584,12 +584,15 @@ def main():
     has_alpha = image.mode == "RGBA"
     alpha0_found = False
     if has_alpha:
-        for px in get_image_data(image):
-            a = px[3]
-            if 0 < a < 255:
-                parser.error("image has semi-transparent pixels (alpha between 0 and 255)")
-            if a == 0:
-                alpha0_found = True
+        data = get_image_data(image)
+        w, h = image.size
+        for y in range(h):
+            for x in range(w):
+                a = data[x + y * w][3]
+                if 0 < a < 255:
+                    parser.error("image has semi-transparent pixels (alpha between 0 and 255) at x=%d y=%d" % (x, y))
+                if a == 0:
+                    alpha0_found = True
 
     if not alpha0_found and trans_rgb is None:
         parser.error("no fully transparent (alpha=0) pixels found and -t was not specified")
