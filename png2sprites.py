@@ -798,9 +798,14 @@ def main():
         print("unique combinations: %d\n" % len(combos))
         for key, count in combos:
             parts = []
+            indices = []
             for idx, rgb in key:
                 parts.append(format_color_idx(idx, rgb))
-            print("count=%d colors=%d [%s]" % (count, len(key), ", ".join(parts)))
+                if idx != 0:
+                    indices.append(idx)
+            feasible = indices_feasible(indices, args.max_layers)
+            status = " OK" if feasible else " NOK"
+            print("count=%d colors=%d %s [%s]" % (count, len(key), status, ", ".join(parts)))
         return
 
     min_components = 15
