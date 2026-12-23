@@ -23,14 +23,6 @@ Files
 How to use it
 -------------
 
-`png2sprites.py` reads colors directly from the image (no palette file).
-
-Transparent color rules:
-- If the image has fully transparent pixels (`alpha == 0`), they are treated as transparent (MSX index 0).
-- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0). It may be used together with alpha=0 pixels; both are treated as transparent.
-- Pixels with semi-transparent alpha (`0 < alpha < 255`) cause an error.
-- If no alpha=0 pixels are found and `-t` is not specified, the tool raises an error.
-
 Help message:
 
 ```
@@ -56,6 +48,12 @@ options:
   -n, --no-palette      do not output palette data
   -s, --scan            scan image and show per-line color combinations
 ```
+
+Transparent color rules:
+- If the image has fully transparent pixels (alpha=0), they are treated as transparent (MSX index 0).
+- `-t RRGGBB` / `--transparent RRGGBB` can be used to specify a transparent color (also treated as index 0). It may be used together with alpha=0 pixels; both are treated as transparent.
+- Pixels with semi-transparent alpha (`0 < alpha < 255`) cause an error.
+- If no alpha=0 pixels are found and `-t` is not specified, the tool raises an error.
 
 The tool always attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver. If the layer limit (`--max`) cannot be met, the tool raises an error.
 
