@@ -609,6 +609,8 @@ def main():
                         help="fix a color to a specific palette index (INDEX:RRGGBB), can be repeated")
     parser.add_argument("-n", "--no-palette", dest="no_palette", action="store_true",
                         help="do not output palette data")
+    parser.add_argument("-s", "--scan", dest="scan", action="store_true",
+                        help="scan image and show per-line color combinations")
 
     parser.add_argument("image", help="image to convert")
 
@@ -725,19 +727,103 @@ def main():
         parser.error("%s size is not multiple of sprite size (%s, %s)" %
                      (args.image, DEF_W, DEF_H))
 
+    print("max number of layers: %d" % args.max_layers, file=sys.stderr)
+    print("%s: the image dimensions is %dx%d" % (args.image, w, h), file=sys.stderr)
+    if alpha0_found:
+        print("Using alpha-transparent pixels as transparent color" , file=sys.stderr)
+    elif trans_rgb is not None:
+        print("RGB transparent: (%d, %d, %d)" % trans_color, file=sys.stderr)
+
+    print("Palette size: %d" % len(color_set), file=sys.stderr)
+    for c in color_set:
+        print("  RGB value: #%02X%02X%02X" % c, file=sys.stderr)
+
     min_size = get_component_size(image, palette, is_transparent)
     debug(f'min_size = {min_size}')
+
+    if args.scan:
+        print("Searching assignment for %d colors..." % len(color_set), file=sys.stderr)
+        solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
+        if solved is not None:
+            print("Found assignment:", file=sys.stderr)
+            for i, rgb in enumerate(color_set, start=1):
+                idx = None
+                for v in range(1, 16):
+                    if solved[v] == rgb:
+                        idx = v
+                        break
+                if idx is not None:
+                    print("  RGB: #%02X%02X%02X -> index: %d" % (rgb[0], rgb[1], rgb[2], idx), file=sys.stderr)
+        idx_by_rgb = {}
+        if solved is not None:
+            for i, rgb in enumerate(solved):
+                if i == 0:
+                    continue
+                idx_by_rgb.setdefault(tuple(rgb[:3]), i)
+        else:
+            for i, rgb in enumerate(palette):
+                if i == 0:
+                    continue
+                idx_by_rgb.setdefault(tuple(rgb[:3]), i)
+
+        combo_freq = {}
+        total_lines = 0
+        w, h = image.size
+        data = get_image_data(image)
+        for y in range(h):
+            for x0 in range(0, w, DEF_W):
+                uniq = []
+                seenrgb = set()
+                for x in range(x0, x0 + DEF_W):
+                    px = data[x + y * w]
+                    if is_transparent(px):
+                        continue
+                    rgb = tuple(px[:3])
+                    if rgb not in seenrgb:
+                        seenrgb.add(rgb)
+                        uniq.append(rgb)
+                if not uniq:
+                    continue
+                items = []
+                for rgb in sorted(uniq):
+                    idx = idx_by_rgb.get(rgb, 0)
+                    items.append((idx, rgb))
+                items.sort(key=lambda t: t[0])
+                key = tuple(items)
+                combo_freq[key] = combo_freq.get(key, 0) + 1
+                total_lines += 1
+
+        combos = sorted(combo_freq.items(), key=lambda kv: (kv[1], [i[0] for i in kv[0]]))
+        print("scan lines: %d" % total_lines)
+        print("unique combinations: %d\n" % len(combos))
+        for key, count in combos:
+            parts = []
+            for idx, rgb in key:
+                parts.append(format_color_idx(idx, rgb))
+            print("count=%d colors=%d [%s]" % (count, len(key), ", ".join(parts)))
+        return
 
     min_components = 15
     best_sprites = None
     best_pal = None
     num = 0
 
+    print("Searching assignment for %d colors..." % len(color_set), file=sys.stderr)
     solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
+    if solved is not None:
+        print("Found assignment:", file=sys.stderr)
+        for i, rgb in enumerate(color_set, start=1):
+            idx = None
+            for v in range(1, 16):
+                if solved[v] == rgb:
+                    idx = v
+                    break
+            if idx is not None:
+                print("  (%d, %d, %d) -> %d" % (rgb[0], rgb[1], rgb[2], idx), file=sys.stderr)
     if solved is None:
         problem = find_problem_line(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
         if problem:
-            parser.error("could not find a valid color assignment for max_layers=%d (%s)" % (args.max_layers, problem))
+            parser.error("could not find a valid color assignment for max_layers=%d:\n%s" % (args.max_layers, problem))
         parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
     scope = (tuple(solved[1:]),)
 

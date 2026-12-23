@@ -34,7 +34,7 @@ Transparent color rules:
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-m MAX] [-f INDEX:RRGGBB] [-n] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-m MAX] [-f INDEX:RRGGBB] [-n] [-s] image
 
 PNG to MSX2 sprites
 
@@ -54,11 +54,13 @@ options:
   -f INDEX:RRGGBB, --fix INDEX:RRGGBB
                         fix a color to a specific palette index (can be repeated)
   -n, --no-palette      do not output palette data
+  -s, --scan            scan image and show per-line color combinations
 ```
 
 The tool always attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver. If the layer limit (`--max`) cannot be met, the tool raises an error.
 
 Use `-n/--no-palette` to omit palette data from BASIC, C, and ASM output.
+Use `-s/--scan` to print a summary of unique per-line color combinations (with frequency, palette indexes, and hex colors) instead of generating sprite data.
 
 Examples:
 

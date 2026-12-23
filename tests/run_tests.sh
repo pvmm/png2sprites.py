@@ -77,6 +77,11 @@ run_ok "snake basic output" $BIN -i snake -b -t FF00FF "$ROOT/samples/snake.png"
 # santa.png (alpha + optimize, regression)
 run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -b
 
+# scan mode
+run_ok "scan mode" $BIN -s -t FF00FF "$ROOT/samples/snake.png"
+assert_contains "scan has combinations" "unique combinations:"
+assert_contains "scan has count" "count="
+
 # alpha transparency test (generated)
 python3 - <<'PY'
 from PIL import Image
