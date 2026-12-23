@@ -39,6 +39,18 @@ assert_contains() {
   fi
 }
 
+assert_contains_err() {
+  local name="$1" needle="$2"
+  if grep -Fq "$needle" /tmp/png2sprites_py_test.err; then
+    echo "ok - $name"
+    PASS=$((PASS+1))
+  else
+    echo "FAIL - $name (missing: $needle)" >&2
+    head -20 /tmp/png2sprites_py_test.err >&2 || true
+    FAIL=$((FAIL+1))
+  fi
+}
+
 PASS=0
 FAIL=0
 
@@ -81,6 +93,20 @@ run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -b
 run_ok "scan mode" $BIN -s -t FF00FF "$ROOT/samples/snake.png"
 assert_contains "scan has combinations" "unique combinations:"
 assert_contains "scan has count" "count="
+
+# max layers suggestion (one over)
+python3 - <<'PY2'
+from PIL import Image
+# 16x16: line 0 has 4 different colors -> impossible for 2 layers (one over)
+img = Image.new('RGB',(16,16),(255,0,255))
+cols = [(255,0,0),(0,255,0),(0,0,255),(255,255,0)]
+for i,c in enumerate(cols):
+    for x in range(i*4,(i+1)*4):
+        img.putpixel((x,0),c)
+img.save('/tmp/png2sprites_4colors.png')
+PY2
+run_fail "one-over max layers suggests alternative" $BIN -t FF00FF -m 2 -b /tmp/png2sprites_4colors.png
+assert_contains_err "suggestion present" "Try removing"
 
 # alpha transparency test (generated)
 python3 - <<'PY'

@@ -281,9 +281,10 @@ def build_sprites(image, palette, is_transparent, max_layers=None):
                     for ci in sorted(line):
                         rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
                         cols_desc.append(format_color_idx(ci, rgb))
+                    suggestion = suggest_alternative(sorted(line), max_layers, image, is_transparent, palette)
                     raise ValueError(
-                        "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d)" %
-                        (x, y, j, len(line), ", ".join(cols_desc), max_layers))
+                        "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d).%s" %
+                        (x, y, j, len(line), ", ".join(cols_desc), max_layers, suggestion))
 
                 for cell, i in ((0, 0), (1, 8)):
                     sprite = sprites[(x // DEF_W) + (y // DEF_H) * (w // DEF_W)]
@@ -440,6 +441,52 @@ def format_color_idx(ci, rgb):
     return "%d=%s" % (ci, hexrgb)
 
 
+def _line_combo_freq(image, is_transparent, palette):
+    w, h = image.size
+    data = get_image_data(image)
+    lookup = build_palette_lookup(palette)
+    freq = {}
+    for y in range(h):
+        for x0 in range(0, w, DEF_W):
+            ids = set()
+            for x in range(x0, x0 + DEF_W):
+                px = data[x + y * w]
+                if is_transparent(px):
+                    continue
+                idx = lookup.get(tuple(px[:3]), 0)
+                if idx != 0:
+                    ids.add(idx)
+            if not ids:
+                continue
+            key = tuple(sorted(ids))
+            freq[key] = freq.get(key, 0) + 1
+    return freq
+
+
+def suggest_alternative(ids, max_layers, image, is_transparent, palette):
+    max_colors = (2 ** max_layers) - 1
+    if len(ids) != max_colors + 1:
+        return ""
+    freq = _line_combo_freq(image, is_transparent, palette)
+    best = None  # (freq, removed_idx, combo)
+    for rem in sorted(ids):
+        combo = tuple(sorted(i for i in ids if i != rem))
+        f = freq.get(combo, 0)
+        cand = (f, rem, combo)
+        if best is None or cand[0] > best[0]:
+            best = cand
+    if best is None:
+        return ""
+    f, rem, combo = best
+    cols_desc = []
+    for ci in combo:
+        rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+        cols_desc.append(format_color_idx(ci, rgb))
+    rem_rgb = palette[rem] if rem < len(palette) else (0, 0, 0)
+    rem_desc = format_color_idx(rem, rem_rgb)
+    return " Try removing %s -> [%s] (frequency %d)." % (rem_desc, ", ".join(cols_desc), f)
+
+
 def _can_assign_sig(sig, fixed_map, max_layers):
     # Check if there exists any index assignment for this signature alone.
     ids = list(sig)
@@ -507,7 +554,8 @@ def find_problem_line(image, palette, is_transparent, max_layers, fixed_colors=N
                 for ci in sorted(ids):
                     rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
                     cols_desc.append(format_color_idx(ci, rgb))
-                return "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d)" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, len(ids), ", ".join(cols_desc), max_layers)
+                suggestion = suggest_alternative(sorted(ids), max_layers, image, is_transparent, palette)
+                return "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d).%s" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, len(ids), ", ".join(cols_desc), max_layers, suggestion)
             # Also report lines infeasible even alone (e.g. 3 colors but no valid OR triple)
             if not _can_assign_sig(list(ids), fixed_map, max_layers):
                 cols_desc = []
