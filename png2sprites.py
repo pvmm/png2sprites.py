@@ -277,9 +277,13 @@ def build_sprites(image, palette, is_transparent, max_layers=None):
                     continue
                 removed, _, line = decombine_colors(list(line))
                 if max_layers is not None and len(line) > max_layers:
+                    cols_desc = []
+                    for ci in sorted(line):
+                        rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+                        cols_desc.append(format_color_idx(ci, rgb))
                     raise ValueError(
-                        "line y=%d x=%d uses %d colors (%s), exceeds max layers (%d)" %
-                        (y + j, x, len(line), sorted(line), max_layers))
+                        "line y=%d x=%d uses %d colors ([%s]), exceeds max layers (%d)" %
+                        (y + j, x, len(line), ", ".join(cols_desc), max_layers))
 
                 for cell, i in ((0, 0), (1, 8)):
                     sprite = sprites[(x // DEF_W) + (y // DEF_H) * (w // DEF_W)]
@@ -427,6 +431,15 @@ def collect_line_signatures(image, palette, is_transparent):
     return sigs
 
 
+def format_color_idx(ci, rgb):
+    hexrgb = "#%02X%02X%02X" % (rgb[0], rgb[1], rgb[2])
+    if sys.stderr.isatty():
+        # Show a small color swatch using truecolor background.
+        swatch = "\x1b[48;2;%d;%d;%dm  \x1b[0m" % (rgb[0], rgb[1], rgb[2])
+        return "%d=%s%s" % (ci, hexrgb, swatch)
+    return "%d=%s" % (ci, hexrgb)
+
+
 def find_problem_line(image, palette, is_transparent, max_layers):
     """Return a human-readable description of a line that is impossible for max_layers, or None."""
     w, h = image.size
@@ -444,7 +457,11 @@ def find_problem_line(image, palette, is_transparent, max_layers):
                 if idx != 0:
                     ids.add(idx)
             if len(ids) > max_colors:
-                return "line y=%d x=%d uses %d colors, exceeds max layers (%d)" % (y, x0, len(ids), max_layers)
+                cols_desc = []
+                for ci in sorted(ids):
+                    rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+                    cols_desc.append(format_color_idx(ci, rgb))
+                return "line y=%d x=%d uses %d colors ([%s]), exceeds max layers (%d)" % (y, x0, len(ids), ", ".join(cols_desc), max_layers)
     return None
 
 
