@@ -437,7 +437,7 @@ def format_color_idx(ci, rgb):
     if sys.stderr.isatty():
         # Show a small color swatch using truecolor background.
         swatch = "\x1b[48;2;%d;%d;%dm  \x1b[0m" % (rgb[0], rgb[1], rgb[2])
-        return "%d=%s%s" % (ci, hexrgb, swatch)
+        return "%d=%s %s" % (ci, hexrgb, swatch)
     return "%d=%s" % (ci, hexrgb)
 
 
