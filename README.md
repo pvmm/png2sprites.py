@@ -68,3 +68,12 @@ Examples:
 ./png2sprites.py -i wit -b -t FF00FF samples/wit.png > samples/WIT.BAS
 ./png2sprites.py -i snake -b -t FF00FF samples/snake.png > samples/SNAKE.BAS
 ```
+
+TODO
+----
+
+* [x] Make palette/index assignment search faster (constraint solver)
+* [x] BASIC output (`-b`) with palette and sprite DATA
+* [x] Alpha transparency detection (use alpha=0 as transparent when `-t` is not used; reject semi-transparent pixels)
+* [x] ASM/C output formats (`-a`, C is default)
+* [ ] Process https://twitter.com/yazioh/status/1736246375455821848/photo/1
