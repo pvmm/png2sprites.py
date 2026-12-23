@@ -848,7 +848,7 @@ def main():
                     indices.append(idx)
             feasible = indices_feasible(indices, args.max_layers)
             status = " OK" if feasible else " NOK"
-            print("count=%d colors=%d %s [%s]" % (count, len(key), status, ", ".join(parts)))
+            print("frequency=%d, colors=%d, %s [%s]" % (count, len(key), status, ", ".join(parts)))
         return
 
     min_components = 15
@@ -870,9 +870,10 @@ def main():
                 print("  (%d, %d, %d) -> %d" % (rgb[0], rgb[1], rgb[2], idx), file=sys.stderr)
     if solved is None:
         problem = find_problem_line(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
+        scan = "Try adding '--scan' for a more detailed report."
         if problem:
-            parser.error("could not find a valid color assignment for max_layers=%d:\n%s" % (args.max_layers, problem))
-        parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
+            parser.error("could not find a valid color assignment for max_layers=%d:\n%s\n%s" % (args.max_layers, problem, scan))
+        parser.error("could not find a valid color assignment for max_layers=%d\n%s" % (args.max_layers, scan))
     scope = (tuple(solved[1:]),)
 
     for tmp in scope:
