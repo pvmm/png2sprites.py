@@ -282,8 +282,8 @@ def build_sprites(image, palette, is_transparent, max_layers=None):
                         rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
                         cols_desc.append(format_color_idx(ci, rgb))
                     raise ValueError(
-                        "line y=%d x=%d uses %d colors ([%s]), exceeds max layers (%d)" %
-                        (y + j, x, len(line), ", ".join(cols_desc), max_layers))
+                        "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d)" %
+                        (x, y, j, len(line), ", ".join(cols_desc), max_layers))
 
                 for cell, i in ((0, 0), (1, 8)):
                     sprite = sprites[(x // DEF_W) + (y // DEF_H) * (w // DEF_W)]
@@ -440,12 +440,53 @@ def format_color_idx(ci, rgb):
     return "%d=%s" % (ci, hexrgb)
 
 
-def find_problem_line(image, palette, is_transparent, max_layers):
-    """Return a human-readable description of a line that is impossible for max_layers, or None."""
+def _can_assign_sig(sig, fixed_map, max_layers):
+    # Check if there exists any index assignment for this signature alone.
+    ids = list(sig)
+    fixed_vals = []
+    free = []
+    for cid in ids:
+        v = fixed_map.get(cid, 0)
+        if v:
+            fixed_vals.append(v)
+        else:
+            free.append(cid)
+    if len(fixed_vals) != len(set(fixed_vals)):
+        return False
+    used = set(fixed_vals)
+    avail = [v for v in range(1, 16) if v not in used]
+
+    def rec(i, vals):
+        if i == len(free):
+            return indices_feasible(fixed_vals + vals, max_layers)
+        for v in avail:
+            if v in used:
+                continue
+            used.add(v)
+            vals.append(v)
+            if rec(i + 1, vals):
+                used.remove(v); vals.pop(); return True
+            vals.pop(); used.remove(v)
+        return False
+
+    return rec(0, [])
+
+
+def find_problem_line(image, palette, is_transparent, max_layers, fixed_colors=None, num_colors=None):
+    # Return a human-readable description of a line that is impossible for max_layers, or None.
     w, h = image.size
     data = get_image_data(image)
     lookup = build_palette_lookup(palette)
     max_colors = (2 ** max_layers) - 1
+
+    # Build fixed_map by original palette index (cid)
+    fixed_map = {}
+    if fixed_colors and num_colors is not None:
+        for orig_idx in range(1, 1 + num_colors):
+            rgb = tuple(palette[orig_idx][:3])
+            if rgb in fixed_colors:
+                fixed_map[orig_idx] = fixed_colors[rgb]
+
     for y in range(h):
         for x0 in range(0, w, DEF_W):
             ids = set()
@@ -456,12 +497,21 @@ def find_problem_line(image, palette, is_transparent, max_layers):
                 idx = lookup.get(tuple(px[:3]), 0)
                 if idx != 0:
                     ids.add(idx)
+            if not ids:
+                continue
             if len(ids) > max_colors:
                 cols_desc = []
                 for ci in sorted(ids):
                     rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
                     cols_desc.append(format_color_idx(ci, rgb))
-                return "line y=%d x=%d uses %d colors ([%s]), exceeds max layers (%d)" % (y, x0, len(ids), ", ".join(cols_desc), max_layers)
+                return "sprite x=%d y=%d line %d uses %d colors ([%s]), exceeds max layers (%d)" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, len(ids), ", ".join(cols_desc), max_layers)
+            # Also report lines infeasible even alone (e.g. 3 colors but no valid OR triple)
+            if not _can_assign_sig(list(ids), fixed_map, max_layers):
+                cols_desc = []
+                for ci in sorted(ids):
+                    rgb = palette[ci] if ci < len(palette) else (0, 0, 0)
+                    cols_desc.append(format_color_idx(ci, rgb))
+                return "sprite x=%d y=%d line %d uses %d colors ([%s]), no valid OR-color assignment for max layers (%d)" % (x0, (y // DEF_H) * DEF_H, y % DEF_H, len(ids), ", ".join(cols_desc), max_layers)
     return None
 
 
@@ -673,7 +723,7 @@ def main():
 
     solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
     if solved is None:
-        problem = find_problem_line(image, palette, is_transparent, args.max_layers)
+        problem = find_problem_line(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
         if problem:
             parser.error("could not find a valid color assignment for max_layers=%d (%s)" % (args.max_layers, problem))
         parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
