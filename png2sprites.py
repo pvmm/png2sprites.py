@@ -851,9 +851,11 @@ def main():
             feasible = indices_feasible(indices, args.max_layers)
             status = " OK" if feasible else " NOK"
             print("frequency=%d, colors=%d, %s [%s]" % (count, len(key), status, ", ".join(parts)))
-            if not feasible and count < 4:
-                for x0, y in combo_coords.get(key, []):
+            if not feasible:
+                for x0, y in combo_coords.get(key, [])[:3]:
                     print("  at sprite x=%d y=%d line %d" % (x0, (y // DEF_H) * DEF_H, y % DEF_H))
+                if count > 3:
+                    print("  ...")
         return
 
     min_components = 15
