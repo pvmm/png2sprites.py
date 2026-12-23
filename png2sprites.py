@@ -540,8 +540,7 @@ def main():
                         help="include palette colors in C or ASM output") # TODO
     parser.add_argument("-t", "--transparent", dest="transparent", type=str,
                         help="transparent color in RRGGBB hex (required if image has no alpha=0 pixels)")
-    parser.add_argument("-o", "--optimize", dest="optimize", action="store_true",
-                        help="try to optimise palette (constraint solver)")
+
     parser.add_argument("-m", "--max", dest="max_layers", type=int, default=4,
                         help="max number of sprite layers (default: 4)")
     parser.add_argument("-f", "--fix", dest="fix", action="append", default=[],
@@ -672,48 +671,13 @@ def main():
     best_pal = None
     num = 0
 
-    if args.optimize:
-        solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
-        if solved is None:
-            problem = find_problem_line(image, palette, is_transparent, args.max_layers)
-            if problem:
-                parser.error("could not find a valid color assignment for max_layers=%d (%s)" % (args.max_layers, problem))
-            parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
-        scope = (tuple(solved[1:]),)
-    else:
-        # Default assignment: respect fixed colors, assign rest sequentially.
-        if fixed_colors:
-            new_pal = [None] * 16
-            new_pal[0] = palette[0]
-            used = [False] * 16
-            used[0] = True
-            # place fixed (only real image colors)
-            for orig_idx in range(1, 1 + len(color_set)):
-                rgb = tuple(palette[orig_idx][:3])
-                if rgb in fixed_colors:
-                    val = fixed_colors[rgb]
-                    if val < 1 or val > 15 or used[val]:
-                        parser.error("Invalid or duplicate fixed color index.")
-                    new_pal[val] = palette[orig_idx]
-                    used[val] = True
-            # place rest
-            next_idx = 1
-            for orig_idx in range(1, 1 + len(color_set)):
-                rgb = tuple(palette[orig_idx][:3])
-                if rgb in fixed_colors:
-                    continue
-                while next_idx < 16 and used[next_idx]:
-                    next_idx += 1
-                if next_idx > 15:
-                    break
-                new_pal[next_idx] = palette[orig_idx]
-                used[next_idx] = True
-                next_idx += 1
-            used_rgbs = set(tuple(palette[orig_idx][:3]) for orig_idx in range(0, 1 + len(color_set)))
-            new_pal = fill_unused_palette_slots(new_pal, used_rgbs)
-            scope = (tuple(new_pal[1:16]),)
-        else:
-            scope = (tuple(palette[1:]),)
+    solved = find_best_palette(image, palette, is_transparent, args.max_layers, fixed_colors, len(color_set))
+    if solved is None:
+        problem = find_problem_line(image, palette, is_transparent, args.max_layers)
+        if problem:
+            parser.error("could not find a valid color assignment for max_layers=%d (%s)" % (args.max_layers, problem))
+        parser.error("could not find a valid color assignment for max_layers=%d" % args.max_layers)
+    scope = (tuple(solved[1:]),)
 
     for tmp in scope:
         pal = (palette[0],) + tmp
@@ -729,7 +693,7 @@ def main():
             break
 
     if min_components > args.max_layers:
-        parser.error("sprite requires %d layers but max is %d (try -o)" % (min_components, args.max_layers))
+        parser.error("sprite requires %d layers but max is %d" % (min_components, args.max_layers))
 
     debug(f'components = {min_components}')
     out = []

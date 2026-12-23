@@ -43,39 +43,39 @@ PASS=0
 FAIL=0
 
 # C header output (default)
-run_ok "c output wit" $BIN -i wit -t FF00FF -o "$ROOT/samples/wit.png"
+run_ok "c output wit" $BIN -i wit -t FF00FF "$ROOT/samples/wit.png"
 assert_contains "c has header guard" "#ifndef _WIT_H"
 assert_contains "c has colors" "wit_colors"
 assert_contains "c has patterns" "wit_patterns"
 
 # BASIC output
-run_ok "basic output wit" $BIN -i WIT -b -t FF00FF -o "$ROOT/samples/wit.png"
+run_ok "basic output wit" $BIN -i WIT -b -t FF00FF "$ROOT/samples/wit.png"
 assert_contains "basic has SCREEN" "SCREEN 5,2"
 assert_contains "basic has DATA" "DATA &H"
 
 # ASM output
-run_ok "asm output wit" $BIN -i wit -a -t FF00FF -o "$ROOT/samples/wit.png"
+run_ok "asm output wit" $BIN -i wit -a -t FF00FF "$ROOT/samples/wit.png"
 assert_contains "asm has colors" "wit_color0:"
 assert_contains "asm has db" "db #"
 
 # missing transparent
-run_fail "missing transparent errors" $BIN -i wit -o "$ROOT/samples/wit.png"
+run_fail "missing transparent errors" $BIN -i wit "$ROOT/samples/wit.png"
 
 # fixed color
-run_ok "fixed color" $BIN -i wit -b -t FF00FF -o -f 1:000000 "$ROOT/samples/wit.png"
+run_ok "fixed color" $BIN -i wit -b -t FF00FF -f 1:000000 "$ROOT/samples/wit.png"
 assert_contains "fixed color index 1" "COLOR=(1, 0, 0, 0): REM RGB=(0, 0, 0)"
 
 # duplicate fixed index
-run_fail "duplicate fixed index errors" $BIN -i wit -b -t FF00FF -o -f 1:000000 -f 1:FF6D6D "$ROOT/samples/wit.png"
+run_fail "duplicate fixed index errors" $BIN -i wit -b -t FF00FF -f 1:000000 -f 1:FF6D6D "$ROOT/samples/wit.png"
 
 # max layers error (impossible with 1)
-run_fail "max layers too small errors" $BIN -i wit -b -t FF00FF -o -m 1 "$ROOT/samples/wit.png"
+run_fail "max layers too small errors" $BIN -i wit -b -t FF00FF -m 1 "$ROOT/samples/wit.png"
 
 # snake works
-run_ok "snake basic output" $BIN -i snake -b -t FF00FF -o "$ROOT/samples/snake.png"
+run_ok "snake basic output" $BIN -i snake -b -t FF00FF "$ROOT/samples/snake.png"
 
 # santa.png (alpha + optimize, regression)
-run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -o -b
+run_ok "santa optimize 2 layers" $BIN "$ROOT/samples/santa.png" -m 2 -b
 
 # alpha transparency test (generated)
 python3 - <<'PY'
@@ -86,7 +86,7 @@ for y in range(4,12):
         img.putpixel((x,y),(255,0,0,255))
 img.save('/tmp/png2sprites_alpha.png')
 PY
-run_ok "alpha image without -t" $BIN -i red -b -o /tmp/png2sprites_alpha.png
+run_ok "alpha image without -t" $BIN -i red -b /tmp/png2sprites_alpha.png
 assert_contains "alpha output has data" "DATA &H"
 
 # semi-transparent rejected
@@ -96,7 +96,7 @@ img = Image.new('RGBA',(16,16),(0,0,0,0))
 img.putpixel((0,0),(255,0,0,128))
 img.save('/tmp/png2sprites_semialpha.png')
 PY
-run_fail "semi-transparent rejected" $BIN -i red -b -o /tmp/png2sprites_semialpha.png
+run_fail "semi-transparent rejected" $BIN -i red -b /tmp/png2sprites_semialpha.png
 
 # -t compounds with alpha0
 python3 - <<'PY'
@@ -109,7 +109,7 @@ for y in range(4,12):
         img.putpixel((x,y),(255,0,0,255))
 img.save('/tmp/png2sprites_compound.png')
 PY
-run_ok "alpha0 and -t compound" $BIN -i red -b -t 00FF00 -o /tmp/png2sprites_compound.png
+run_ok "alpha0 and -t compound" $BIN -i red -b -t 00FF00 /tmp/png2sprites_compound.png
 
 echo ""
 echo "passed: $PASS failed: $FAIL"

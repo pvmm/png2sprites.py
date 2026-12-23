@@ -34,7 +34,7 @@ Transparent color rules:
 Help message:
 
 ```
-usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-o] [-m MAX] [-f INDEX:RRGGBB] [-n] image
+usage: png2sprites.py [-h] [--version] [-i ID] [-b] [-a] [-c] [-t RRGGBB] [-m MAX] [-f INDEX:RRGGBB] [-n] image
 
 PNG to MSX2 sprites
 
@@ -50,20 +50,19 @@ options:
   -c, --colors          include palette colors in C or ASM output
   -t RRGGBB, --transparent RRGGBB
                         transparent color in RRGGBB hex (required if image has no alpha=0 pixels)
-  -o, --optimize        try to optimise palette (constraint solver)
   -m MAX, --max MAX     max number of sprite layers (default: 4)
   -f INDEX:RRGGBB, --fix INDEX:RRGGBB
                         fix a color to a specific palette index (can be repeated)
   -n, --no-palette      do not output palette data
 ```
 
-The `--optimize` option attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver (fast, replaces the old brute-force permutation search). If the layer limit (`--max`) cannot be met, the tool raises an error.
+The tool always attempts to find a palette index assignment that satisfies MSX2 OR-color constraints using a constraint backtracking solver. If the layer limit (`--max`) cannot be met, the tool raises an error.
 
 Use `-n/--no-palette` to omit palette data from BASIC, C, and ASM output.
 
 Examples:
 
 ```
-./png2sprites.py -i wit -b -t FF00FF -o samples/wit.png > samples/WIT.BAS
-./png2sprites.py -i snake -b -t FF00FF -o samples/snake.png > samples/SNAKE.BAS
+./png2sprites.py -i wit -b -t FF00FF samples/wit.png > samples/WIT.BAS
+./png2sprites.py -i snake -b -t FF00FF samples/snake.png > samples/SNAKE.BAS
 ```
